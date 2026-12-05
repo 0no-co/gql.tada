@@ -3,11 +3,13 @@ import * as path from 'node:path';
 import { getSchemaNamesFromConfig } from '@gql.tada/internal';
 
 import type { TS7ProjectParams } from '../shared/ts7';
-import { withTS7Project, getTS7SourcePosition } from '../shared/ts7';
+import { withTS7Project } from '../shared/ts7';
 import type { TurboSignal, GraphQLSourceFile } from './types';
 import type { TurboParams } from './params';
 import {
   computeSchemaFingerprints,
+  getTypeOptionsFingerprint,
+  getTadaOutputLocations,
   getTurboOutputPath,
   getTurboOutputPaths,
   DECLARATION_OVERRIDE,
@@ -28,12 +30,12 @@ const MODULE_RESOLUTION_NODENEXT = 99;
 /** Builds the turbo cache on the TypeScript 7.1 API (`typescript@>=7.1` or tsrs).
  *
  * @remarks
- * TypeScript 7.1 can't add virtual files to a program. Instead, existing turbo
- * cache files are read as a declaration disabling the cache, so documents'
- * types are inferred rather than read from the cache. Imports are resolved
- * through the checker's module symbols, since the TypeScript 7.1 API has no
- * standalone module resolution. The API is synchronous and its project is
- * disposed once it's done, so all files are processed before any are reported.
+ * TypeScript 7.1 can't add virtual files to a program. Instead, the gql.tada
+ * output files (`tadaOutputLocation`), which documents' types depend on, are read
+ * with a declaration disabling the cache appended to them, so documents' types are
+ * inferred rather than read from the cache, wherever the cache is. The API is
+ * synchronous and its project is disposed once it's done, so all files are
+ * processed before any are reported.
  */
 export async function* runTS7Turbo(params: TS7TurboParams): AsyncIterableIterator<TurboSignal> {
   const turboOutputPaths = getTurboOutputPaths(params.turboOutputPath).map((fileName) =>
@@ -41,26 +43,35 @@ export async function* runTS7Turbo(params: TS7TurboParams): AsyncIterableIterato
   );
 
   const fileOverrides: Record<string, string> = {};
-  for (const turboOutputPath of turboOutputPaths)
-    if (fs.existsSync(turboOutputPath)) fileOverrides[turboOutputPath] = DECLARATION_OVERRIDE;
+  for (const outputLocation of getTadaOutputLocations(params)) {
+    let contents: string;
+    try {
+      contents = fs.readFileSync(outputLocation, 'utf8');
+    } catch {
+      continue;
+    }
+    fileOverrides[outputLocation] = `${contents}\n${DECLARATION_OVERRIDE}\n`;
+  }
+  // NOTE: Without an output file to augment, the cache is replaced where it's written to
+  if (!Object.keys(fileOverrides).length) {
+    for (const turboOutputPath of turboOutputPaths)
+      if (fs.existsSync(turboOutputPath)) fileOverrides[turboOutputPath] = DECLARATION_OVERRIDE;
+  }
 
   const { results, sources } = await withTS7Project(
     'Building the turbo cache',
     { ...params, fileOverrides },
     (project, graphqlsp) => {
       const { checker } = project;
-      const resolveImport: ResolveImport = (_specifier, _fromPath, node) => {
-        const symbol = checker.getSymbolAtLocation(node);
-        const declaration = symbol && symbol.declarations && symbol.declarations[0];
-        return declaration ? declaration.getSourceFile().fileName : undefined;
-      };
+      const resolveImport: ResolveImport = (_specifier, _fromPath, node) =>
+        project.resolveModule(node, node.getSourceFile());
       const moduleResolution = project.compilerOptions.moduleResolution as number | undefined;
       const isNodeNext =
         moduleResolution === MODULE_RESOLUTION_NODE16 ||
         moduleResolution === MODULE_RESOLUTION_NODENEXT;
 
-      // NOTE: The cache files are read as `DECLARATION_OVERRIDE` in the project,
-      // so they're parsed from disk, separately
+      // NOTE: The cache files may be overridden in the project, so they're parsed
+      // from disk, separately
       const cacheParser: CacheParser = {
         ts: project.typescript,
         parseSourceFile: project.parseSourceFile,
@@ -88,9 +99,10 @@ export async function* runTS7Turbo(params: TS7TurboParams): AsyncIterableIterato
           ts: project.typescript,
           checker,
           schemaFingerprints: computeSchemaFingerprints(params),
+          optionsFingerprint: getTypeOptionsFingerprint(project.compilerOptions, project.compiler),
         }),
         getCachedDocuments,
-        getSourcePosition: getTS7SourcePosition,
+        getSourcePosition: project.getSourcePosition,
         resolveImport,
         onGraphQLSource(graphqlSourcePath, schemaName) {
           if (sources.has(graphqlSourcePath)) return;
@@ -116,9 +128,9 @@ export async function* runTS7Turbo(params: TS7TurboParams): AsyncIterableIterato
       const turboOutputPathSet = new Set(turboOutputPaths);
       const traces = new Map<string, string | undefined>();
       const results: TurboFileResult[] = [];
-      // NOTE: The program lists files in dependency order, while TypeScript 5/6 builds
-      // the cache from the configuration's root files, which are sorted
-      for (const fileName of [...project.fileNames].sort()) {
+      // NOTE: Like on TypeScript 5/6, the cache is built from the configuration's root
+      // files, sorted, since the order they're listed in may differ
+      for (const fileName of [...project.rootFileNames].sort()) {
         if (!shouldScanTurboFile(fileName, turboOutputPathSet)) continue;
         const sourceFile = project.getSourceFile(fileName);
         if (sourceFile) results.push(collectTurboDocuments(ctx, sourceFile, traces));

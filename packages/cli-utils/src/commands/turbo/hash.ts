@@ -4,7 +4,7 @@ type TypeScript = typeof import('typescript');
 import * as crypto from 'node:crypto';
 
 // NOTE(@kitten): Change if document type input or output changes
-const CACHE_BUSTER = 'turbo-document-hash-v3';
+const CACHE_BUSTER = 'turbo-document-hash-v4';
 
 /** The `typescript` namespace values turbo uses, which are passed in so turbo also
  * runs on the TypeScript 7.1 API. */
@@ -69,6 +69,8 @@ interface HashContext {
   readonly ts: TurboTS;
   readonly checker: TurboChecker;
   schemaFingerprints: ReadonlyMap<string | null, string>;
+  /** Fingerprint of the compiler options that change documents' types (see `getTypeOptionsFingerprint`). */
+  optionsFingerprint?: string;
 }
 
 export function createDocumentHasher(context: HashContext): DocumentHasher {
@@ -124,6 +126,7 @@ export function createDocumentHasher(context: HashContext): DocumentHasher {
     addHashPart(hash, CACHE_BUSTER);
     addHashPart(hash, schemaName || '');
     addHashPart(hash, context.schemaFingerprints.get(schemaName) || '');
+    addHashPart(hash, context.optionsFingerprint || '');
     addHashPart(hash, getSetupFingerprint(callExpression));
     addHashPart(hash, documentText);
     for (const fragmentHash of fragmentHashes) {

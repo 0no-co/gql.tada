@@ -14,6 +14,7 @@ import type { TurboSignal, GraphQLSourceFile, GraphQLSourceImport } from './type
 import type { TurboParams } from './params';
 import {
   computeSchemaFingerprints,
+  getTypeOptionsFingerprint,
   getTurboOutputPath,
   getTurboOutputPaths,
   DECLARATION_OVERRIDE,
@@ -157,6 +158,10 @@ export async function* _runTurbo(params: TurboParams): AsyncIterableIterator<Tur
       return checker;
     },
     schemaFingerprints: computeSchemaFingerprints(params),
+    optionsFingerprint: getTypeOptionsFingerprint(container.program.getCompilerOptions(), {
+      name: 'typescript',
+      version: ts.version,
+    }),
   });
 
   const ctx: TurboContext = {

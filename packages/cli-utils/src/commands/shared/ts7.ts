@@ -15,13 +15,6 @@ export interface TS7ProjectParams {
   fileOverrides?: Record<string, string>;
 }
 
-/** A source position, with 1-based lines and columns. */
-export interface TS7SourcePosition {
-  fileName: string;
-  line: number;
-  col: number;
-}
-
 const GRAPHQLSP_VERSION = '>=1.20.0';
 
 let checkModule: Promise<GraphQLSPCheckModule> | undefined;
@@ -67,13 +60,4 @@ export const withTS7Project = async <T>(
     },
     (project) => callback(project, graphqlsp)
   );
-};
-
-/** Converts an offset in a TypeScript 7.1 API source file to a 1-based position. */
-export const getTS7SourcePosition = (
-  sourceFile: { fileName: string; getLineAndCharacterOfPosition(pos: number): any },
-  position: number
-): TS7SourcePosition => {
-  const { line, character } = sourceFile.getLineAndCharacterOfPosition(position);
-  return { fileName: sourceFile.fileName, line: line + 1, col: character + 1 };
 };
