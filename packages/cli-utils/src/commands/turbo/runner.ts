@@ -4,8 +4,10 @@ import { extractIntrospectionHeader } from '@gql.tada/internal';
 
 import type { TTY, ComposeInput } from '../../term';
 import type { ProjectContext, WriteTarget } from '../shared';
-import { loadProjects, writeOutput, readOutput, assertCompilerAPI } from '../shared';
-import type { TurboDocument, GraphQLSourceFile, TurboPath } from './types';
+import type { CompilerName } from '../shared';
+import { loadProjects, writeOutput, readOutput, detectCompiler } from '../shared';
+import type { TurboDocument, GraphQLSourceFile, TurboPath, TurboSignal } from './types';
+import { runTS7Turbo } from './ts7';
 import * as logger from './logger';
 
 const PREAMBLE_IGNORE = ['/* eslint-disable */', '/* prettier-ignore */'].join('\n') + '\n';
@@ -19,6 +21,10 @@ export interface TurboOptions {
   /** The filename to write the cache file to.
    * @defaultValue The `tadaTurboLocation` configuration option */
   output: string | undefined;
+  /** Which TypeScript 7.1 API implementation to use when both are installed. */
+  compiler?: CompilerName;
+  /** Whether to run the project's content mappers, like `tsc --runExternalCode`. */
+  runExternalCode?: boolean;
 }
 
 export async function* run(tty: TTY, opts: TurboOptions): AsyncIterable<ComposeInput> {
@@ -67,10 +73,6 @@ async function* runProject(
   project: ProjectContext,
   deferWarnings: boolean
 ): AsyncGenerator<ComposeInput, ProjectResult> {
-  // NOTE: The thread loads the TypeScript compiler API, which TypeScript 7 doesn't expose
-  assertCompilerAPI(project, 'turbo');
-  const { runTurbo } = await import('./thread');
-
   const { pluginConfig, projectPath } = project;
 
   let destination: WriteTarget;
@@ -118,13 +120,28 @@ async function* runProject(
     }
   }
 
-  const generator = runTurbo({
+  const turboParams = {
     rootPath: project.configResult.rootPath,
     tsconfigPath: project.configResult.tsconfigPath,
     configPath: project.configResult.configPath,
     pluginConfig,
     turboOutputPath: typeof destination! === 'string' ? destination : destinations,
+  };
+
+  const compiler = detectCompiler({
+    rootPath: project.configResult.rootPath,
+    tsconfigPath: project.configResult.tsconfigPath,
+    compiler: opts.compiler,
   });
+
+  let generator: AsyncIterable<TurboSignal>;
+  if (compiler) {
+    generator = runTS7Turbo({ ...turboParams, compiler, runExternalCode: opts.runExternalCode });
+  } else {
+    // NOTE: The thread loads the TypeScript compiler API, so it's only imported when it's used
+    const { runTurbo } = await import('./thread');
+    generator = runTurbo(turboParams);
+  }
 
   const documents: TurboDocument[] = [];
   let graphqlSources: GraphQLSourceFile[] = [];
