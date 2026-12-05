@@ -6,6 +6,7 @@ import { Kind, parse } from 'graphql';
 import type { TypeNode } from 'graphql';
 
 import { INPUT_ALIAS_PREFIX } from './types';
+import type { TurboChecker } from './hash';
 
 interface SerializedDocumentType {
   documentType: string;
@@ -23,7 +24,7 @@ const must = <T>(value: T | undefined): T => {
  */
 export function serializeDocumentType(
   ts: Pick<TypeScript, 'TypeFlags' | 'SymbolFlags'>,
-  checker: ts.TypeChecker,
+  checker: TurboChecker,
   call: ts.CallExpression,
   document: string,
   returnType: ts.Type,
@@ -41,7 +42,7 @@ export function serializeDocumentType(
 
 function serializeInputTypes(
   ts: Pick<TypeScript, 'TypeFlags' | 'SymbolFlags'>,
-  checker: ts.TypeChecker,
+  checker: TurboChecker,
   call: ts.CallExpression,
   document: string,
   returnType: ts.Type,
