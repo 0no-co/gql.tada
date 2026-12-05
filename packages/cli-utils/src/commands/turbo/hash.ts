@@ -27,6 +27,22 @@ export type TurboTS = Pick<
   | 'isSpreadElement'
 >;
 
+/** The type checker methods turbo uses, which `@0no-co/graphqlsp/check`'s
+ * `withProject` supports on TypeScript 7.1 and tsrs too. */
+export type TurboChecker = Pick<
+  ts.TypeChecker,
+  | 'getSymbolAtLocation'
+  | 'getAliasedSymbol'
+  | 'getTypeAtLocation'
+  | 'getTypeOfSymbolAtLocation'
+  | 'getPropertiesOfType'
+  | 'getPropertyOfType'
+  | 'getIndexInfosOfType'
+  | 'getTypeArguments'
+  | 'getNonNullableType'
+  | 'typeToString'
+>;
+
 export const getBuilderFlags = (ts: Pick<TypeScript, 'TypeFormatFlags'>): ts.TypeFormatFlags =>
   ts.TypeFormatFlags.NoTruncation |
   ts.TypeFormatFlags.NoTypeReduction |
@@ -51,7 +67,7 @@ export interface DocumentHasher {
 
 interface HashContext {
   readonly ts: TurboTS;
-  readonly checker: ts.TypeChecker;
+  readonly checker: TurboChecker;
   schemaFingerprints: ReadonlyMap<string | null, string>;
 }
 

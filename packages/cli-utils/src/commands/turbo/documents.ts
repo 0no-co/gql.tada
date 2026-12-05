@@ -7,7 +7,7 @@ import type * as GraphQLSPAPI from '@0no-co/graphqlsp/api';
 
 import type { TurboWarning, TurboDocument, GraphQLSourceImport } from './types';
 import type { CachedTurboDocuments } from './cache';
-import type { DocumentHasher, TurboTS } from './hash';
+import type { DocumentHasher, TurboChecker, TurboTS } from './hash';
 import { getBuilderFlags } from './hash';
 import { serializeDocumentType } from './input';
 import type { CandidateTS } from './scan';
@@ -37,7 +37,7 @@ export interface TurboContext {
   /** The GraphQLSP host (or `PluginCreateInfo`) the API functions take. */
   info: any;
   graphqlsp: Pick<typeof GraphQLSPAPI, 'findAllCallExpressions'>;
-  readonly checker: ts.TypeChecker;
+  readonly checker: TurboChecker;
   schemaNames: Set<string | null>;
   documentHasher: DocumentHasher;
   getCachedDocuments(schemaName: string | null): CachedTurboDocuments;
