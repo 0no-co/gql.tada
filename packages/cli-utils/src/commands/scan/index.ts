@@ -1,4 +1,5 @@
 import { Command, Option } from 'clipanion';
+import * as t from 'typanion';
 
 import type { ScanOptions, ScanFormat } from './runner';
 import { exitCode } from '../../utils/error';
@@ -28,11 +29,24 @@ export class ScanCommand extends Command {
     description: 'Triggers an error and a non-zero exit code if any warnings have been reported',
   });
 
+  compiler = Option.String('--compiler', {
+    description:
+      'The TypeScript 7.1 API to use (typescript, tsrs). Defaults to the installed TypeScript, or tsrs if only tsrs is installed',
+    validator: t.isOneOf([t.isLiteral('typescript'), t.isLiteral('tsrs')]),
+  });
+
+  runExternalCode = Option.Boolean('--runExternalCode', false, {
+    description:
+      "Runs the project's content mappers (e.g. for .graphql files) on TypeScript 7.1, like `tsc --runExternalCode`",
+  });
+
   async execute() {
     const tty = initTTY();
     const result = await tty.start(
       run(tty, {
         tsconfig: this.tsconfig,
+        compiler: this.compiler,
+        runExternalCode: this.runExternalCode,
         format: this.format as ScanFormat | undefined,
         graph: this.graph,
         output: this.output,
