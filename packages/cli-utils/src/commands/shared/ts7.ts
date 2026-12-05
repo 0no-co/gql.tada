@@ -11,6 +11,8 @@ export interface TS7ProjectParams {
   compiler: CompilerName;
   /** Whether to run the project's content mappers, like `tsc --runExternalCode`. */
   runExternalCode?: boolean;
+  /** Contents to read files as, instead of their contents on disk, keyed by absolute path. */
+  fileOverrides?: Record<string, string>;
 }
 
 /** A source position, with 1-based lines and columns. */
@@ -61,6 +63,7 @@ export const withTS7Project = async <T>(
       tsconfigPath: params.tsconfigPath,
       compiler: params.compiler,
       runExternalCode: params.runExternalCode,
+      fileOverrides: params.fileOverrides,
     },
     (project) => callback(project, graphqlsp)
   );
