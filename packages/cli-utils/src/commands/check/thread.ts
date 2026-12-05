@@ -45,6 +45,7 @@ async function* _runDiagnostics(
     sourceLocations: new Map<string | null, string>(),
     turboLocations: new Map<string | null, string>(),
     checkStale() {},
+    ready: Promise.resolve(),
   };
 
   const container = factory.build();
