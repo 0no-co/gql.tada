@@ -293,7 +293,7 @@ export async function* _runTurbo(params: TurboParams): AsyncIterableIterator<Tur
     const documents: TurboDocument[] = [];
     const warnings: TurboWarning[] = [];
 
-    if (!hasGraphQLDocumentCandidate(sourceFile)) {
+    if (!hasGraphQLDocumentCandidate(sourceFile, ts)) {
       return { filePath, documents, warnings };
     }
 
