@@ -1,4 +1,5 @@
 import { Command, Option } from 'clipanion';
+import * as t from 'typanion';
 
 import type { PersistedOptions } from './runner';
 import { exitCode } from '../../utils/error';
@@ -25,6 +26,17 @@ export class GeneratePersisted extends Command {
       'Specifies where to output the file to.\tDefault: The `tadaPersistedLocation` configuration option',
   });
 
+  compiler = Option.String('--compiler', {
+    description:
+      'The TypeScript 7.1 API to use (typescript, tsrs). Defaults to the installed TypeScript, or tsrs if only tsrs is installed',
+    validator: t.isOneOf([t.isLiteral('typescript'), t.isLiteral('tsrs')]),
+  });
+
+  runExternalCode = Option.Boolean('--runExternalCode', false, {
+    description:
+      "Runs the project's content mappers (e.g. for .graphql files) on TypeScript 7.1, like `tsc --runExternalCode`",
+  });
+
   async execute() {
     // TODO: Add verbose/log/list/debug/trace option that outputs discovered documents (by name) per file
     const tty = initTTY();
@@ -34,6 +46,8 @@ export class GeneratePersisted extends Command {
         failOnWarn: this.failOnWarn,
         output: this.output,
         tsconfig: this.tsconfig,
+        compiler: this.compiler,
+        runExternalCode: this.runExternalCode,
       })
     );
     return exitCode() || (typeof result === 'object' ? result.exit : 0);
