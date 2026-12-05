@@ -54,7 +54,7 @@ const loadCheckProject = async (): Promise<CheckProject> => {
     mod = await import(specifier);
   } catch (error) {
     throw new Error(
-      'Checking projects on TypeScript 7 requires `@0no-co/graphqlsp@>=1.18.0`, which provides `@0no-co/graphqlsp/check`.',
+      'Checking projects on TypeScript 7 requires `@0no-co/graphqlsp@>=1.19.0`, which provides `@0no-co/graphqlsp/check`.',
       { cause: error }
     );
   }
