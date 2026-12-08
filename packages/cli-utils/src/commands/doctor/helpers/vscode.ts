@@ -1,13 +1,10 @@
-import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import ts from 'typescript';
+import { readTSConfigFile } from '@gql.tada/internal';
 import { stat, FileType } from './fs';
 
-const jsonParse = async (fileName: string): Promise<unknown> => {
-  const contents = await fs.readFile(fileName, 'utf8');
-  const sourceFile = ts.parseJsonText(fileName, contents);
-  return ts.convertToObject(sourceFile, []);
-};
+// NOTE: VSCode's JSON files are parsed like `tsconfig.json` files (JSON with comments),
+// without importing `typescript`, which TypeScript 7 and tsrs installs may not have
+const jsonParse = (fileName: string): Promise<unknown> => readTSConfigFile(fileName);
 
 export const isVSCodeInstalled = async (): Promise<boolean> => {
   if (!process.env.HOME) return false;

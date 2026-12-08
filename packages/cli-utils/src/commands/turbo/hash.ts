@@ -1,10 +1,49 @@
-import ts from 'typescript';
+import type ts from 'typescript';
+
+type TypeScript = typeof import('typescript');
 import * as crypto from 'node:crypto';
 
 // NOTE(@kitten): Change if document type input or output changes
-const CACHE_BUSTER = 'turbo-document-hash-v3';
+const CACHE_BUSTER = 'turbo-document-hash-v4';
 
-export const BUILDER_FLAGS: ts.TypeFormatFlags =
+/** The `typescript` namespace values turbo uses, which are passed in so turbo also
+ * runs on the TypeScript 7.1 API. */
+export type TurboTS = Pick<
+  typeof ts,
+  | 'TypeFormatFlags'
+  | 'TypeFlags'
+  | 'ObjectFlags'
+  | 'SymbolFlags'
+  | 'isVariableDeclaration'
+  | 'isStringLiteral'
+  | 'isNoSubstitutionTemplateLiteral'
+  | 'isTypeAssertionExpression'
+  | 'isSatisfiesExpression'
+  | 'isParenthesizedExpression'
+  | 'isNonNullExpression'
+  | 'isAsExpression'
+  | 'isCallExpression'
+  | 'isArrayLiteralExpression'
+  | 'isSpreadElement'
+>;
+
+/** The type checker methods turbo uses, which `@0no-co/graphqlsp/check`'s
+ * `withProject` supports on TypeScript 7.1 and tsrs too. */
+export type TurboChecker = Pick<
+  ts.TypeChecker,
+  | 'getSymbolAtLocation'
+  | 'getAliasedSymbol'
+  | 'getTypeAtLocation'
+  | 'getTypeOfSymbolAtLocation'
+  | 'getPropertiesOfType'
+  | 'getPropertyOfType'
+  | 'getIndexInfosOfType'
+  | 'getTypeArguments'
+  | 'getNonNullableType'
+  | 'typeToString'
+>;
+
+export const getBuilderFlags = (ts: Pick<TypeScript, 'TypeFormatFlags'>): ts.TypeFormatFlags =>
   ts.TypeFormatFlags.NoTruncation |
   ts.TypeFormatFlags.NoTypeReduction |
   ts.TypeFormatFlags.InTypeAlias |
@@ -27,11 +66,16 @@ export interface DocumentHasher {
 }
 
 interface HashContext {
-  readonly checker: ts.TypeChecker;
+  readonly ts: TurboTS;
+  readonly checker: TurboChecker;
   schemaFingerprints: ReadonlyMap<string | null, string>;
+  /** Fingerprint of the compiler options that change documents' types (see `getTypeOptionsFingerprint`). */
+  optionsFingerprint?: string;
 }
 
 export function createDocumentHasher(context: HashContext): DocumentHasher {
+  const { ts } = context;
+  const builderFlags = getBuilderFlags(ts);
   const callExpressionCache = new WeakMap<ts.CallExpression, Map<string, DocumentHashResult>>();
   const symbolCallCache = new Map<ts.Symbol, ts.CallExpression | null>();
   const activeCalls = new WeakSet<ts.CallExpression>();
@@ -67,7 +111,7 @@ export function createDocumentHasher(context: HashContext): DocumentHasher {
     callExpression: ts.CallExpression,
     schemaName: string | null
   ): DocumentHashResult => {
-    const documentText = getStaticStringValue(callExpression.arguments[0]);
+    const documentText = getStaticStringValue(ts, callExpression.arguments[0]);
     if (documentText == null) {
       return { hashable: false };
     }
@@ -82,6 +126,7 @@ export function createDocumentHasher(context: HashContext): DocumentHasher {
     addHashPart(hash, CACHE_BUSTER);
     addHashPart(hash, schemaName || '');
     addHashPart(hash, context.schemaFingerprints.get(schemaName) || '');
+    addHashPart(hash, context.optionsFingerprint || '');
     addHashPart(hash, getSetupFingerprint(callExpression));
     addHashPart(hash, documentText);
     for (const fragmentHash of fragmentHashes) {
@@ -106,7 +151,7 @@ export function createDocumentHasher(context: HashContext): DocumentHasher {
 
   const computeSetupFingerprint = (calleeType: ts.Type, node: ts.Node): string => {
     const { checker } = context;
-    const printType = (type: ts.Type) => checker.typeToString(type, undefined, BUILDER_FLAGS);
+    const printType = (type: ts.Type) => checker.typeToString(type, undefined, builderFlags);
     const getTypeOfProperty = (property: ts.Symbol) =>
       checker.getTypeOfSymbolAtLocation(property, node);
     // NOTE: Sorted, so that reordering the setup's or scalars' properties keeps the fingerprint
@@ -181,7 +226,7 @@ export function createDocumentHasher(context: HashContext): DocumentHasher {
   ): string[] | null => {
     if (!fragmentsExpression) return [];
 
-    fragmentsExpression = unwrapExpression(fragmentsExpression);
+    fragmentsExpression = unwrapExpression(ts, fragmentsExpression);
 
     if (ts.isArrayLiteralExpression(fragmentsExpression)) {
       const hashes: string[] = [];
@@ -212,7 +257,7 @@ export function createDocumentHasher(context: HashContext): DocumentHasher {
   };
 
   const resolveDocumentCallExpression = (expression: ts.Expression): ts.CallExpression | null => {
-    expression = unwrapExpression(expression);
+    expression = unwrapExpression(ts, expression);
     if (ts.isCallExpression(expression)) return expression;
 
     const symbol = getSymbol(expression);
@@ -242,7 +287,7 @@ export function createDocumentHasher(context: HashContext): DocumentHasher {
   const resolveSymbolCallExpression = (symbol: ts.Symbol): ts.CallExpression | null => {
     for (const declaration of symbol.declarations || []) {
       if (ts.isVariableDeclaration(declaration) && declaration.initializer) {
-        const initializer = unwrapExpression(declaration.initializer);
+        const initializer = unwrapExpression(ts, declaration.initializer);
         if (ts.isCallExpression(initializer)) return initializer;
       }
     }
@@ -260,9 +305,12 @@ export function createDocumentHasher(context: HashContext): DocumentHasher {
   return { hashCallExpression };
 }
 
-function getStaticStringValue(expression: ts.Expression | undefined): string | undefined {
+function getStaticStringValue(
+  ts: TurboTS,
+  expression: ts.Expression | undefined
+): string | undefined {
   if (!expression) return undefined;
-  expression = unwrapExpression(expression);
+  expression = unwrapExpression(ts, expression);
 
   if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
     return expression.text;
@@ -271,7 +319,7 @@ function getStaticStringValue(expression: ts.Expression | undefined): string | u
   return undefined;
 }
 
-function unwrapExpression(expression: ts.Expression): ts.Expression {
+function unwrapExpression(ts: TurboTS, expression: ts.Expression): ts.Expression {
   while (
     ts.isParenthesizedExpression(expression) ||
     ts.isAsExpression(expression) ||

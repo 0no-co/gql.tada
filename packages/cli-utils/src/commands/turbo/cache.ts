@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import type ts from 'typescript';
 import * as fs from 'node:fs';
 import { INPUT_ALIAS_PREFIX } from './types';
 
@@ -12,7 +12,29 @@ export interface CachedTurboDocument {
 
 export type CachedTurboDocuments = Map<string, CachedTurboDocument>;
 
-export function readCachedTurboDocuments(cachePath: string | undefined): CachedTurboDocuments {
+/** Parses turbo cache files. This is passed in, so the cache can also be read on the
+ * TypeScript 7.1 API, which has no `ts.createSourceFile`. */
+export interface CacheParser {
+  ts: Pick<
+    typeof ts,
+    | 'isTypeAliasDeclaration'
+    | 'isTypeReferenceNode'
+    | 'isIdentifier'
+    | 'forEachChild'
+    | 'isInterfaceDeclaration'
+    | 'isPropertySignature'
+    | 'isStringLiteral'
+    | 'isNumericLiteral'
+    | 'getLeadingCommentRanges'
+  >;
+  parseSourceFile(fileName: string, text: string): ts.SourceFile;
+}
+
+export function readCachedTurboDocuments(
+  cachePath: string | undefined,
+  parser: CacheParser
+): CachedTurboDocuments {
+  const { ts } = parser;
   const documents: CachedTurboDocuments = new Map();
   if (!cachePath || !fs.existsSync(cachePath)) {
     return documents;
@@ -25,13 +47,7 @@ export function readCachedTurboDocuments(cachePath: string | undefined): CachedT
     return documents;
   }
 
-  const sourceFile = ts.createSourceFile(
-    cachePath,
-    contents,
-    ts.ScriptTarget.Latest,
-    /*setParentNodes*/ true,
-    ts.ScriptKind.TS
-  );
+  const sourceFile = parser.parseSourceFile(cachePath, contents);
 
   const aliases = new Map<string, ts.TypeNode>();
   for (const statement of sourceFile.statements) {
@@ -65,7 +81,7 @@ export function readCachedTurboDocuments(cachePath: string | undefined): CachedT
         if (!ts.isPropertySignature(member) || !member.type) continue;
         if (!ts.isStringLiteral(member.name) && !ts.isNumericLiteral(member.name)) continue;
 
-        const documentHash = getHashComment(contents, member);
+        const documentHash = getHashComment(ts, contents, member);
         if (!documentHash) continue;
 
         documents.set(JSON.stringify(member.name.text), {
@@ -83,7 +99,11 @@ export function readCachedTurboDocuments(cachePath: string | undefined): CachedT
   return documents;
 }
 
-function getHashComment(contents: string, node: ts.Node): string | undefined {
+function getHashComment(
+  ts: CacheParser['ts'],
+  contents: string,
+  node: ts.Node
+): string | undefined {
   const comments = ts.getLeadingCommentRanges(contents, node.pos) || [];
   for (let i = comments.length - 1; i >= 0; i--) {
     const comment = contents.slice(comments[i].pos, comments[i].end);
