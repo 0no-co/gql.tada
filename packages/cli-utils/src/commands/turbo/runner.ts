@@ -5,7 +5,13 @@ import { extractIntrospectionHeader } from '@gql.tada/internal';
 import type { TTY, ComposeInput } from '../../term';
 import type { ProjectContext, WriteTarget } from '../shared';
 import type { CompilerName } from '../shared';
-import { loadProjects, writeOutput, readOutput, detectCompiler } from '../shared';
+import {
+  loadProjects,
+  writeOutput,
+  readOutput,
+  detectCompiler,
+  getContentMapperWarning,
+} from '../shared';
 import type { TurboDocument, GraphQLSourceFile, TurboPath, TurboSignal } from './types';
 import { runTS7Turbo } from './ts7';
 import * as logger from './logger';
@@ -136,6 +142,12 @@ async function* runProject(
 
   let generator: AsyncIterable<TurboSignal>;
   if (compiler) {
+    const contentMapperWarning = await getContentMapperWarning(
+      project,
+      compiler,
+      opts.runExternalCode
+    );
+    if (contentMapperWarning) yield logger.experimentMessage(contentMapperWarning);
     generator = runTS7Turbo({ ...turboParams, compiler, runExternalCode: opts.runExternalCode });
   } else {
     // NOTE: The thread loads the TypeScript compiler API, so it's only imported when it's used

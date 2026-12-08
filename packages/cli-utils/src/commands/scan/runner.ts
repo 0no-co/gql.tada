@@ -5,7 +5,7 @@ import { loadRef } from '@gql.tada/internal';
 import type { TTY, ComposeInput } from '../../term';
 import type { ProjectContext, WriteTarget } from '../shared';
 import type { CompilerName } from '../shared';
-import { loadProjects, writeOutput, detectCompiler } from '../shared';
+import { loadProjects, writeOutput, detectCompiler, getContentMapperWarning } from '../shared';
 
 import type { SchemaName, RawScanDocument, ScanSignal, ScanWarning } from './types';
 import { runTS7Scan } from './ts7';
@@ -105,6 +105,12 @@ async function* runProject(
 
   let generator: AsyncIterable<ScanSignal>;
   if (compiler) {
+    const contentMapperWarning = await getContentMapperWarning(
+      project,
+      compiler,
+      opts.runExternalCode
+    );
+    if (contentMapperWarning && !quiet) yield logger.experimentMessage(contentMapperWarning);
     generator = runTS7Scan({
       tsconfigPath: project.configResult.tsconfigPath,
       compiler,

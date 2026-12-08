@@ -264,6 +264,24 @@ export const getTypeScriptVersion = async (meta: PackageJson): Promise<string | 
   }
 };
 
+export const getTsrsVersion = async (meta: PackageJson): Promise<string | null> => {
+  const pkg = 'tsrs';
+
+  // Try to get version with catalog support
+  const catalogVersion = await getPackageVersion(pkg, meta);
+  if (catalogVersion) return catalogVersion;
+
+  // Fallback to direct resolution
+  try {
+    // NOTE: Resolved from working directory, since it's a parent dependency
+    return (
+      createRequire(path.join(process.cwd(), 'noop.js'))(`${pkg}/package.json`)?.version || null
+    );
+  } catch (_error) {
+    return null;
+  }
+};
+
 export const getGraphQLSPVersion = async (meta: PackageJson): Promise<string | null> => {
   const pkg = '@0no-co/graphqlsp';
 

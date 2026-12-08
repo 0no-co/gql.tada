@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import type { TTY, ComposeInput } from '../../term';
 import type { ProjectContext, WriteTarget } from '../shared';
 import type { CompilerName } from '../shared';
-import { loadProjects, writeOutput, detectCompiler } from '../shared';
+import { loadProjects, writeOutput, detectCompiler, getContentMapperWarning } from '../shared';
 import type { PersistedDocument, PersistedSignal } from './types';
 import { runTS7Persisted } from './ts7';
 import * as logger from './logger';
@@ -88,6 +88,12 @@ async function* runProject(
 
   let generator: AsyncIterable<PersistedSignal>;
   if (compiler) {
+    const contentMapperWarning = await getContentMapperWarning(
+      project,
+      compiler,
+      opts.runExternalCode
+    );
+    if (contentMapperWarning) yield logger.experimentMessage(contentMapperWarning);
     generator = runTS7Persisted({
       tsconfigPath: project.configResult.tsconfigPath,
       compiler,

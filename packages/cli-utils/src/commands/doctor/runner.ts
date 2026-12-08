@@ -1,4 +1,5 @@
 import type ts from 'typescript';
+import fs from 'node:fs';
 import path from 'node:path';
 
 import type { LoadConfigResult } from '@gql.tada/internal';
@@ -10,13 +11,17 @@ import {
 } from '@gql.tada/internal';
 
 import type { ComposeInput } from '../../term';
-import type { ProjectContext } from '../shared';
+import type { CompilerName, ProjectContext } from '../shared';
 import { MINIMUM_VERSIONS, semverComply } from '../../utils/semver';
-import { programFactory } from '../../ts';
 import { findGraphQLConfig } from './helpers/graphqlConfig';
 import * as versions from './helpers/versions';
 import * as vscode from './helpers/vscode';
-import { detectCompiler } from '../shared';
+import {
+  detectCompiler,
+  loadGraphQLSPCheck,
+  readContentMapperExtensions,
+  describeMappedFiles,
+} from '../shared';
 import * as logger from './logger';
 
 // NOTE: Currently, most tasks in this command complete too quickly
@@ -60,13 +65,17 @@ export async function* run(): AsyncIterable<ComposeInput> {
   }
 
   const typeScriptVersion = await versions.getTypeScriptVersion(packageJson);
-  if (!typeScriptVersion) {
+  // NOTE: tsrs implements TypeScript 7, and may be installed instead of `typescript`
+  const tsrsVersion = typeScriptVersion ? null : await versions.getTsrsVersion(packageJson);
+  if (!typeScriptVersion && !tsrsVersion) {
     yield logger.failedTask(Messages.CHECK_TS_VERSION);
     throw logger.errorMessage(
       `A version of ${logger.code('typescript')} was not found in your dependencies.\n` +
-        logger.hint(`Is ${logger.code('typescript')} installed in this package?`)
+        logger.hint(
+          `Is ${logger.code('typescript')} (or ${logger.code('tsrs')}) installed in this package?`
+        )
     );
-  } else if (!semverComply(typeScriptVersion, MINIMUM_VERSIONS.typescript)) {
+  } else if (typeScriptVersion && !semverComply(typeScriptVersion, MINIMUM_VERSIONS.typescript)) {
     // TypeScript version lower than v4.1 which is when they introduced template lits
     yield logger.failedTask(Messages.CHECK_TS_VERSION);
     throw logger.errorMessage(
@@ -81,11 +90,21 @@ export async function* run(): AsyncIterable<ComposeInput> {
   yield logger.runningTask(Messages.CHECK_DEPENDENCIES);
   await delay();
 
-  const supportsEmbeddedLsp = semverComply(
-    typeScriptVersion,
-    MINIMUM_VERSIONS.typescript_embed_lsp
-  );
-  if (!supportsEmbeddedLsp) {
+  // TypeScript 7 and tsrs don't load the plugin, and the CLI runs `@0no-co/graphqlsp/check` instead
+  const nativeCompiler = detectCompiler({ rootPath: process.cwd() });
+  const supportsEmbeddedLsp =
+    !!typeScriptVersion && semverComply(typeScriptVersion, MINIMUM_VERSIONS.typescript_embed_lsp);
+  if (nativeCompiler) {
+    try {
+      await loadGraphQLSPCheck(`${logger.code('gql.tada')}`);
+    } catch (error: any) {
+      yield logger.failedTask(Messages.CHECK_DEPENDENCIES);
+      throw logger.errorMessage(
+        `${error.message}\n` +
+          logger.hint(`Install or upgrade ${logger.code('@0no-co/graphqlsp')} in this package.`)
+      );
+    }
+  } else if (!supportsEmbeddedLsp) {
     const gqlspVersion = await versions.getGraphQLSPVersion(packageJson);
     if (!gqlspVersion) {
       yield logger.failedTask(Messages.CHECK_DEPENDENCIES);
@@ -184,27 +203,32 @@ export async function* run(): AsyncIterable<ComposeInput> {
     );
   }
 
-  const nativeCompilers = new Set(
-    projects
-      .map((project) =>
-        detectCompiler({
-          rootPath: project.configResult.rootPath,
-          tsconfigPath: project.configResult.tsconfigPath,
-        })
-      )
-      .filter(Boolean)
-  );
-  if (nativeCompilers.size) {
+  const legacyProjects: ProjectContext[] = [];
+  const nativeProjects: NativeProject[] = [];
+  for (const project of projects) {
+    const compiler = detectCompiler({
+      rootPath: project.configResult.rootPath,
+      tsconfigPath: project.configResult.tsconfigPath,
+    });
+    if (compiler) {
+      nativeProjects.push({ project, compiler });
+    } else {
+      legacyProjects.push(project);
+    }
+  }
+
+  if (nativeProjects.length) {
     // TypeScript 7 doesn't load language service plugins, so the plugin config
     // above only configures GraphQLSP for the CLI and editor extensions
+    const hasTsrs = nativeProjects.some((native) => native.compiler === 'tsrs');
     yield logger.hintMessage(
-      `${nativeCompilers.has('tsrs') ? "tsrs and TypeScript 7 don't" : "TypeScript 7 doesn't"} load language service plugins, so GraphQLSP won't report diagnostics in your editor through ${logger.code('tsconfig.json')}.\n` +
-        `Use ${logger.code('gql.tada check')} to check your documents, and the ${logger.code('0no-co.vscode-graphqlsp')} extension for diagnostics in VSCode.\n` +
-        `${logger.code('gql.tada turbo')} and ${logger.code('gql.tada generate persisted')} don't support TypeScript 7 yet.\n`
+      `${hasTsrs ? "tsrs and TypeScript 7 don't" : "TypeScript 7 doesn't"} load language service plugins, so GraphQLSP won't report diagnostics in your editor through ${logger.code('tsconfig.json')}.\n` +
+        `Use ${logger.code('gql.tada check')} to check your documents, and the ${logger.code('0no-co.vscode-graphqlsp')} extension for diagnostics in VSCode.\n`
     );
   }
 
-  yield* runExternalFilesChecks(projects, packageJson);
+  if (legacyProjects.length) yield* runExternalFilesChecks(legacyProjects, packageJson);
+  if (nativeProjects.length) yield* runContentMapperChecks(nativeProjects);
 
   yield* runVSCodeChecks();
 
@@ -289,6 +313,8 @@ async function* runExternalFilesChecks(
   projects: readonly ProjectContext[],
   packageJson: versions.PackageJson
 ): AsyncIterable<ComposeInput> {
+  // NOTE: The compiler API is only imported for TypeScript 5/6 projects
+  const { programFactory } = await import('../../ts');
   const externalFiles: ts.SourceFile[] = [];
   for (const project of projects) {
     try {
@@ -332,4 +358,107 @@ async function* runExternalFilesChecks(
 
     yield logger.completedTask(Messages.CHECK_EXTERNAL_FILES);
   }
+}
+
+interface NativeProject {
+  project: ProjectContext;
+  compiler: CompilerName;
+}
+
+/** File extensions of components that `@gql.tada/vue-support` and `@gql.tada/svelte-support` support on TypeScript 5/6. */
+const COMPONENT_EXTENSIONS = ['.vue', '.svelte'];
+
+// NOTE: Large projects are only partially searched, to keep the doctor quick
+const MAX_SEARCHED_ENTRIES = 20_000;
+
+/** Finds which component file extensions (e.g. `.vue`) a project's directory contains. */
+const findComponentExtensions = (projectPath: string): Set<string> => {
+  const found = new Set<string>();
+  const queue = [projectPath];
+  let searched = 0;
+  while (
+    queue.length &&
+    found.size < COMPONENT_EXTENSIONS.length &&
+    searched < MAX_SEARCHED_ENTRIES
+  ) {
+    const directory = queue.shift()!;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(directory, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      searched++;
+      if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+      if (entry.isDirectory()) {
+        queue.push(path.join(directory, entry.name));
+      } else {
+        const extension = path.extname(entry.name).toLowerCase();
+        if (COMPONENT_EXTENSIONS.includes(extension)) found.add(extension);
+      }
+    }
+  }
+  return found;
+};
+
+const CONTENT_MAPPER_EXAMPLES: Record<string, string> = {
+  '.vue': '@vue/content-mapper',
+};
+
+/** Checks that `.vue` and `.svelte` files are content-mapped on TypeScript 7.1 and tsrs.
+ *
+ * @remarks
+ * TypeScript 7 only reads non-TypeScript files through content mappers, which
+ * replace `@gql.tada/vue-support` and `@gql.tada/svelte-support`. The CLI runs
+ * them with `--runExternalCode`.
+ */
+async function* runContentMapperChecks(
+  projects: readonly NativeProject[]
+): AsyncIterable<ComposeInput> {
+  const warnings: string[] = [];
+  const hints: string[] = [];
+  let hasMappedFiles = false;
+  for (const { project, compiler } of projects) {
+    const extensions = await readContentMapperExtensions(project);
+    const inProject = projects.length > 1 ? ` in ${logger.code(project.label)}` : '';
+    for (const extension of findComponentExtensions(project.projectPath)) {
+      if (extensions && extensions.includes(extension)) continue;
+      const example = CONTENT_MAPPER_EXAMPLES[extension];
+      warnings.push(
+        `${logger.code(extension)} files were found${inProject}, but no content mapper is configured for them.\n` +
+          `TypeScript 7 only reads them through a content mapper, so their documents are skipped.\n` +
+          logger.hint(
+            `Add a content mapper${example ? ` (e.g. ${logger.code(example)})` : ''} for ${logger.code(extension)} files to ${logger.code('"contentMappers"')} in your ${logger.code('tsconfig.json')},\n` +
+              `and pass ${logger.code('--runExternalCode')} to ${logger.code('gql.tada')} commands.`
+          )
+      );
+    }
+    if (!extensions) continue;
+    hasMappedFiles = true;
+    const files = describeMappedFiles(extensions);
+    if (compiler === 'tsrs') {
+      warnings.push(
+        `${logger.code('"contentMappers"')} are configured${inProject}, which tsrs doesn't run through its API yet.\n` +
+          `Documents in ${files}, and documents imported from them, are skipped.\n` +
+          logger.hint(`Install ${logger.code('typescript@>=7.1')} to run content mappers.`)
+      );
+    } else {
+      hints.push(
+        `${logger.code('"contentMappers"')} are configured${inProject} for ${files}.\n` +
+          `Pass ${logger.code('--runExternalCode')} to ${logger.code('gql.tada')} commands to run them, like ${logger.code('tsc --runExternalCode')}.\n`
+      );
+    }
+  }
+
+  if (!warnings.length && !hasMappedFiles) return;
+  yield logger.runningTask(Messages.CHECK_EXTERNAL_FILES);
+  await delay();
+  if (warnings.length) {
+    yield logger.warningTask(Messages.CHECK_EXTERNAL_FILES);
+    for (const warning of warnings) yield logger.hintMessage(warning + '\n');
+  } else {
+    yield logger.completedTask(Messages.CHECK_EXTERNAL_FILES);
+  }
+  for (const hint of hints) yield logger.hintMessage(hint);
 }
