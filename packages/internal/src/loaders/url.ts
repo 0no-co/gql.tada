@@ -1,6 +1,6 @@
 import type { IntrospectionQuery } from 'graphql';
 import { buildClientSchema } from 'graphql';
-import { Client, fetchExchange } from '@urql/core';
+import { Client, CombinedError, fetchExchange } from '@urql/core';
 import { retryExchange } from '@urql/exchange-retry';
 
 import {
@@ -41,6 +41,7 @@ export function loadFromURL(config: LoadFromURLConfig): SchemaLoader {
         maxDelayMs: 1_500,
         maxNumberAttempts: 3,
         retryWith(error, operation) {
+          if (error.graphQLErrors.length) return null;
           if (error.networkError) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
           return operation;
         },
@@ -105,7 +106,46 @@ export function loadFromURL(config: LoadFromURLConfig): SchemaLoader {
         }
       } else if (supportResult.data && !supportResult.error) {
         // Succeeding the support query, we get the supported features
-        supportedFeatures = toSupportedFeatures(supportResult.data);
+        const baseSupport = toSupportedFeatures(supportResult.data);
+        const missingInputValue = supportResult.data.inputValue == null;
+        const missingField = supportResult.data.field == null;
+        const missingDirective = supportResult.data.directive == null;
+        if (missingInputValue || missingField || missingDirective) {
+          // Some GraphQL gateways (e.g. WunderGraph Cosmo) return null for
+          // __type queries on built-in meta-types. Probe deprecation support
+          // directly so deprecated input fields and arguments aren't silently
+          // dropped, falling back on GraphQL errors.
+          const candidates: SupportedFeatures[] = [
+            {
+              ...baseSupport,
+              inputValueDeprecation: missingInputValue ? true : baseSupport.inputValueDeprecation,
+              fieldArgumentsIsDeprecated: missingField
+                ? true
+                : baseSupport.fieldArgumentsIsDeprecated,
+              directiveArgumentsIsDeprecated: missingDirective
+                ? true
+                : baseSupport.directiveArgumentsIsDeprecated,
+            },
+          ];
+          if (missingInputValue && (missingField || missingDirective)) {
+            candidates.push({
+              ...baseSupport,
+              inputValueDeprecation: true,
+            });
+          }
+          for (const candidate of candidates) {
+            try {
+              const res = await introspect(candidate);
+              supportedFeatures = candidate;
+              return res;
+            } catch (error) {
+              if (!(error instanceof CombinedError) || !error.graphQLErrors.length) {
+                throw error;
+              }
+            }
+          }
+        }
+        supportedFeatures = baseSupport;
       } else if (supportResult.error) {
         // On misc. error, we rethrow and reset supported features
         supportedFeatures = null;
