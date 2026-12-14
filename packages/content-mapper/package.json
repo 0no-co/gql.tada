@@ -30,6 +30,9 @@
         "node",
         "./dist/gql-tada-content-mapper-server.mjs"
       ],
+      "extensions": [
+        ".graphql"
+      ],
       "compilerOptions": [],
       "dynamicConfig": true
     }

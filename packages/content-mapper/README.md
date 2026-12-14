@@ -45,7 +45,6 @@ against the `tsconfig.json`'s directory. Write the path the way your
   "contentMappers": [
     {
       "package": "@gql.tada/content-mapper",
-      "extensions": [".graphql"],
       "options": { "module": "./src/graphql.js" }
     }
   ]
@@ -56,6 +55,10 @@ against the `tsconfig.json`'s directory. Write the path the way your
 | -------- | ------------------------------------------------------------------ |
 | `module` | Module specifier of your `graphql()` function. Required.           |
 | `export` | Export name of your `graphql()` function. Defaults to `"graphql"`. |
+
+The mapper registers `.graphql` as its default extension. On the TypeScript 7.1 beta,
+or to map other extensions such as `.gql`, list them explicitly with
+`"extensions": [".graphql", ".gql"]`.
 
 Content mappers run external code, so TypeScript only starts them when you opt in:
 
@@ -117,7 +120,6 @@ GraphQLSP. It reads the schema from the GraphQLSP / `gql.tada` plugin config in 
   "contentMappers": [
     {
       "package": "@gql.tada/content-mapper",
-      "extensions": [".graphql"],
       "options": { "module": "./src/graphql.js" }
     }
   ]
