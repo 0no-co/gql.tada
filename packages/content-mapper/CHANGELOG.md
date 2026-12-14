@@ -1,5 +1,12 @@
 # @gql.tada/content-mapper
 
+## 0.2.0
+
+### Minor Changes
+
+- Register `.graphql` as the content mapper's default extension, so the `extensions` field can be omitted from `contentMappers` entries on TypeScript 7.1 RC and later
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#628](https://github.com/0no-co/gql.tada/pull/628))
+
 ## 0.1.0
 
 ### Minor Changes
