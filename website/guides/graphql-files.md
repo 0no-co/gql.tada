@@ -68,10 +68,9 @@ expects imports to be written.
   "compilerOptions": {
     "module": "nodenext"
   },
-  "contentMappers": [ // [!code focus:7]
+  "contentMappers": [ // [!code focus:6]
     {
       "package": "@gql.tada/content-mapper",
-      "extensions": [".graphql"],
       "options": { "module": "./src/graphql.js" }
     }
   ]
@@ -83,6 +82,10 @@ expects imports to be written.
 | -------- | ------------------------------------------------------------------ |
 | `module` | Module specifier of the `graphql()` function. Required.            |
 | `export` | Export name of the `graphql()` function. Defaults to `"graphql"`.  |
+
+The mapper registers `.graphql` as its default extension. On the TypeScript 7.1 beta,
+or to map other extensions such as `.gql`, we list them explicitly with
+`"extensions": [".graphql", ".gql"]`.
 
 Content mappers run external code, so TypeScript only starts them when we opt in,
 with `tsc --runExternalCode` or the language server's
@@ -147,7 +150,6 @@ the program, e.g. through `include`.
   "contentMappers": [
     {
       "package": "@gql.tada/content-mapper",
-      "extensions": [".graphql"],
       "options": { "module": "./src/graphql.js" }
     }
   ]
