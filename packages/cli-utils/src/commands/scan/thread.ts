@@ -79,6 +79,8 @@ async function* _runScan(params: ScanParams): AsyncIterableIterator<ScanSignal> 
     }).nodes;
 
     for (const call of calls) {
+      // NOTE: Documents with interpolations (template expressions) have no static text
+      if (!ts.isStringLiteralLike(call.node)) continue;
       const callExpression = call.node.parent;
       if (!ts.isCallExpression(callExpression)) continue;
 
