@@ -142,6 +142,12 @@ In multi-schema setups (`schemas` with a `name` each), every schema file only ex
 its `introspection` type. Mapped schemas need `graphql` to be installed. URL schemas
 aren't mapped, so keep generating output files for them.
 
+If a workspace package exports a schema, set `schema` or `schemas[].schema` to its
+package specifier, e.g. `"@scope/api/schema.graphql"`, and import `introspection`
+from the same specifier. The mapper resolves package exports from your project's
+`tsconfig.json`, even when the plugin config is inherited. An existing local file
+with the same path takes precedence.
+
 TypeScript doesn't let content mappers handle `.json` files, so a `.json` introspection
 schema from the plugin config is mapped through a `.graphql` file that only imports it,
 and which you import the `introspection` type from instead:

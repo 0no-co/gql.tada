@@ -96,12 +96,26 @@ const findPluginConfig = (
   return null;
 };
 
+/** Resolve a schema from a project config or a JSON schema import. */
+export const resolveSchemaPath = (specifier: string, fromFile: string): string => {
+  const local = path.resolve(path.dirname(fromFile), specifier);
+  // Bare paths like `schemas/api.graphql` may already refer to local files.
+  if (specifier.startsWith('.') || path.isAbsolute(specifier) || fs.existsSync(local)) return local;
+  try {
+    return createRequire(fromFile).resolve(specifier);
+  } catch {
+    // Keep watching the local path even if the schema hasn't been generated yet.
+    return local;
+  }
+};
+
 const toSchemaFile = (
   schema: unknown,
-  rootPath: string
+  configFile: string
 ): Pick<SchemaEntry, 'file' | 'format'> | null => {
   if (typeof schema !== 'string' || /^https?:\/\//i.test(schema)) return null;
-  const file = path.resolve(rootPath, schema.replace(/\$\{configDir\}/g, rootPath));
+  const specifier = schema.replace(/\$\{configDir\}/g, path.dirname(configFile));
+  const file = resolveSchemaPath(specifier, configFile);
   const extension = path.extname(file);
   if (extension === '.graphql' || extension === '.gql') {
     return { file, format: 'sdl' };
@@ -116,23 +130,22 @@ const toSchemaFile = (
  *
  * @remarks
  * TypeScript 7 only passes plugin names (not their options) as compiler options, so the
- * tsconfig is read here. Relative paths resolve against the project's own `tsconfig.json`,
- * as in GraphQLSP. URL schemas are skipped.
+ * tsconfig is read here. Relative paths and package specifiers resolve from the project's
+ * own `tsconfig.json`. URL schemas are skipped.
  */
 export const readProjectConfig = (configFileName: string): ProjectConfig => {
   const configFiles: string[] = [];
   const schemas: SchemaEntry[] = [];
   if (!configFileName) return { schemas, configFiles };
-  const rootPath = path.dirname(configFileName);
   const plugin = findPluginConfig(configFileName, configFiles);
   if (plugin && Array.isArray(plugin.schemas)) {
     for (const entry of plugin.schemas) {
-      const schema = entry && toSchemaFile(entry.schema, rootPath);
+      const schema = entry && toSchemaFile(entry.schema, configFileName);
       if (schema && typeof entry.name === 'string') schemas.push({ ...schema, name: entry.name });
     }
   } else if (plugin) {
     // A single schema's `name` is the plugin's name, which `generate output` ignores too
-    const schema = toSchemaFile(plugin.schema, rootPath);
+    const schema = toSchemaFile(plugin.schema, configFileName);
     if (schema) schemas.push(schema);
   }
   return { schemas, configFiles };

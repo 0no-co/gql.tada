@@ -181,6 +181,19 @@ exports its `introspection` type.
 - Without a plugin config, a `.graphql` file that defines a `Query` type or a `schema`
   definition is mapped as a schema.
 
+### Schemas from workspace packages
+
+If `@scope/api` exports `./schema.graphql` in its `package.json`, we can set
+`"schema": "@scope/api/schema.graphql"` in the plugin config and import the
+type from the same package specifier.
+
+```ts
+import type { introspection } from '@scope/api/schema.graphql';
+```
+
+The mapper resolves both `schema` and `schemas[].schema` from the project's own
+`tsconfig.json`. Existing local files take precedence over package exports.
+
 ### JSON introspection schemas
 
 TypeScript doesn't let content mappers handle `.json` files, so a `.json` schema from
