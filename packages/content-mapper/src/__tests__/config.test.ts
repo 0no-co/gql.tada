@@ -98,6 +98,81 @@ describe('readProjectConfig', () => {
     ]);
   });
 
+  it('resolves workspace schema exports from the project even when the config is inherited', () => {
+    write(
+      'api/package.json',
+      JSON.stringify({
+        name: '@scope/api',
+        exports: { './schema.graphql': './dist/schema.graphql' },
+      })
+    );
+    const file = write('api/dist/schema.graphql', 'type Query { hello: String }');
+    fs.mkdirSync(path.join(root, 'app/node_modules/@scope'), { recursive: true });
+    fs.symlinkSync(
+      path.join(root, 'api'),
+      path.join(root, 'app/node_modules/@scope/api'),
+      'junction'
+    );
+    const base = write(
+      'base.json',
+      JSON.stringify({
+        compilerOptions: {
+          plugins: [
+            {
+              name: 'gql.tada/ts-plugin',
+              schemas: [{ name: 'api', schema: '@scope/api/schema.graphql' }],
+            },
+          ],
+        },
+      })
+    );
+    const tsconfig = write('app/tsconfig.json', JSON.stringify({ extends: '../base.json' }));
+    expect(readProjectConfig(tsconfig)).toEqual({
+      schemas: [{ name: 'api', file, format: 'sdl' }],
+      configFiles: [tsconfig, base],
+    });
+  });
+
+  it('infers the schema format from the exported file', () => {
+    write(
+      'node_modules/api/package.json',
+      JSON.stringify({ exports: { './schema': './api.json' } })
+    );
+    const file = write('node_modules/api/api.json', '{}');
+    const tsconfig = write(
+      'tsconfig.json',
+      JSON.stringify({
+        compilerOptions: { plugins: [{ name: '@0no-co/graphqlsp', schema: 'api/schema' }] },
+      })
+    );
+    expect(readProjectConfig(tsconfig).schemas).toEqual([{ file, format: 'json' }]);
+  });
+
+  it('keeps bare local paths for existing files and for schemas yet to be generated', () => {
+    const file = write('schemas/api.gql', 'type Query { local: String }');
+    write('node_modules/schemas/api.gql', 'type Query { other: String }');
+    const tsconfig = write(
+      'tsconfig.json',
+      JSON.stringify({
+        compilerOptions: {
+          plugins: [
+            {
+              name: 'gql.tada/ts-plugin',
+              schemas: [
+                { name: 'local', schema: 'schemas/api.gql' },
+                { name: 'generated', schema: 'generated/schema.graphql' },
+              ],
+            },
+          ],
+        },
+      })
+    );
+    expect(readProjectConfig(tsconfig).schemas).toEqual([
+      { name: 'local', file, format: 'sdl' },
+      { name: 'generated', file: path.join(root, 'generated/schema.graphql'), format: 'sdl' },
+    ]);
+  });
+
   it('prefers the nearest plugin config', () => {
     write(
       'base.json',
