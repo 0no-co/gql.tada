@@ -1,5 +1,28 @@
 # @gql.tada/cli-utils
 
+## 1.10.0
+
+### Minor Changes
+
+- Support `gql.tada check` on TypeScript 7.1 and tsrs. With `typescript@>=7` installed, or only `tsrs`, documents are checked with `@0no-co/graphqlsp/check` on TypeScript's new programmatic API, since TypeScript 7 doesn't expose the compiler API. Use `--compiler tsrs` to check with tsrs when both are installed. This requires `@0no-co/graphqlsp@>=1.20.0`.
+  Pass `--runExternalCode` to run the project's content mappers (e.g. `@gql.tada/content-mapper` for `.graphql` files) while checking, like `tsc --runExternalCode`, so documents imported from mapped files are resolved
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#616](https://github.com/0no-co/gql.tada/pull/616))
+- Support `gql.tada generate persisted`, `gql.tada scan`, `gql.tada turbo` and `gql.tada doctor` on TypeScript 7.1 and tsrs. Like `gql.tada check`, these commands run on TypeScript's new programmatic API with `typescript@>=7` installed, or only `tsrs`, and accept `--compiler` and `--runExternalCode`. This requires `@0no-co/graphqlsp@>=1.20.0`.
+  On TypeScript 7.1, `.vue` and `.svelte` files are read through the project's content mappers (e.g. `@vue/content-mapper`), which run with `--runExternalCode`. The commands now note when content-mapped files are skipped, and `gql.tada doctor` warns about `.vue` and `.svelte` files without a content mapper.
+  The turbo cache's document hashes now include the compiler options that change documents' types, since `strict` defaults to `true` from TypeScript 6 on, so existing turbo caches are regenerated once
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#625](https://github.com/0no-co/gql.tada/pull/625))
+
+### Patch Changes
+
+- Report that `gql.tada turbo`, `generate persisted` and `scan` don't support TypeScript 7 yet, instead of crashing with a `TypeError`. `gql.tada doctor` now notes that TypeScript 7 doesn't load the GraphQLSP plugin. Unexpected errors now exit with a non-zero exit code
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#616](https://github.com/0no-co/gql.tada/pull/616))
+- Allow TypeScript 7.1 prereleases (e.g. `typescript@7.1.0-beta`) as peer dependencies, which `^7.0.0` doesn't match, and make the `typescript` peer dependency optional for projects that only use tsrs
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#616](https://github.com/0no-co/gql.tada/pull/616))
+- Updated dependencies (See [#616](https://github.com/0no-co/gql.tada/pull/616) and [#616](https://github.com/0no-co/gql.tada/pull/616))
+  - @gql.tada/internal@1.3.1
+  - @gql.tada/vue-support@1.0.4
+  - @gql.tada/svelte-support@1.0.4
+
 ## 1.9.6
 
 ### Patch Changes

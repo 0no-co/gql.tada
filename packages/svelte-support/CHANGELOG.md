@@ -1,5 +1,12 @@
 # @gql.tada/svelte-support
 
+## 1.0.4
+
+### Patch Changes
+
+- Allow TypeScript 7.1 prereleases (e.g. `typescript@7.1.0-beta`) as peer dependencies, which `^7.0.0` doesn't match, and make the `typescript` peer dependency optional for projects that only use tsrs
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#616](https://github.com/0no-co/gql.tada/pull/616))
+
 ## 1.0.3
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @gql.tada/website-vitepress
 
+## 0.0.57
+
+### Patch Changes
+
+- Updated dependencies (See [#616](https://github.com/0no-co/gql.tada/pull/616))
+  - gql.tada@1.11.7
+
 ## 0.0.56
 
 ### Patch Changes
