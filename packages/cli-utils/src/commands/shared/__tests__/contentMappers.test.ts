@@ -12,11 +12,19 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const createProject = (configs: Record<string, unknown>): ProjectContext => {
+const createProject = (
+  configs: Record<string, unknown>,
+  packages: Record<string, string> = {}
+): ProjectContext => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gql-tada-content-mappers-'));
   tempDirs.push(dir);
   for (const [fileName, config] of Object.entries(configs))
     fs.writeFileSync(path.join(dir, fileName), JSON.stringify(config));
+  for (const [name, version] of Object.entries(packages)) {
+    const packageDir = path.join(dir, 'node_modules', name);
+    fs.mkdirSync(packageDir, { recursive: true });
+    fs.writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({ name, version }));
+  }
   const tsconfigPath = path.join(dir, 'tsconfig.json');
   const configPath = configs['tsconfig.base.json']
     ? path.join(dir, 'tsconfig.base.json')
@@ -53,12 +61,15 @@ describe('readContentMapperExtensions', () => {
 });
 
 describe('getContentMapperWarning', () => {
-  const project = () =>
-    createProject({
-      'tsconfig.json': {
-        contentMappers: [{ package: '@vue/content-mapper', extensions: ['.vue'] }],
+  const project = (packages?: Record<string, string>) =>
+    createProject(
+      {
+        'tsconfig.json': {
+          contentMappers: [{ package: '@vue/content-mapper', extensions: ['.vue'] }],
+        },
       },
-    });
+      packages
+    );
 
   it('warns that mapped files are skipped without --runExternalCode', async () => {
     const warning = await getContentMapperWarning(project(), 'typescript', false);
@@ -66,9 +77,17 @@ describe('getContentMapperWarning', () => {
     expect(stripAnsi(warning!)).toContain('--runExternalCode');
   });
 
-  it("warns that tsrs doesn't run content mappers", async () => {
-    const warning = await getContentMapperWarning(project(), 'tsrs', true);
-    expect(stripAnsi(warning!)).toContain("tsrs doesn't run");
+  it("warns that tsrs's development builds don't run content mappers", async () => {
+    const tsrs = { tsrs: '0.18.0-ts7.1.0-dev.20260929' };
+    const warning = await getContentMapperWarning(project(tsrs), 'tsrs', true);
+    expect(stripAnsi(warning!)).toContain('tsrs only runs through its API since 7.1.0');
+  });
+
+  it('treats tsrs 7.1.0 like TypeScript 7', async () => {
+    const tsrs = { tsrs: '7.1.0' };
+    const warning = await getContentMapperWarning(project(tsrs), 'tsrs', false);
+    expect(stripAnsi(warning!)).toContain('--runExternalCode');
+    expect(await getContentMapperWarning(project(tsrs), 'tsrs', true)).toBe(null);
   });
 
   it("doesn't warn with --runExternalCode on TypeScript 7", async () => {

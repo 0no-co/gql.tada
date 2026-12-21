@@ -2,6 +2,7 @@ import { readTSConfigFile } from '@gql.tada/internal';
 
 import type { ProjectContext } from './projects';
 import type { CompilerName } from './compiler';
+import { runsContentMappers } from './compiler';
 import { code } from './logger';
 
 /** Reads the file extensions the project's content mappers (`contentMappers`) map.
@@ -57,10 +58,10 @@ export const getContentMapperWarning = async (
   const extensions = await readContentMapperExtensions(project);
   if (!extensions) return null;
   const files = describeMappedFiles(extensions);
-  if (compiler === 'tsrs') {
+  if (!runsContentMappers(compiler, project.configResult)) {
     return (
-      `This project configures ${code('"contentMappers"')}, which tsrs doesn't run through its API yet.\n` +
-      `Documents in ${files}, and documents imported from them, are skipped.`
+      `This project configures ${code('"contentMappers"')}, which tsrs only runs through its API since 7.1.0.\n` +
+      `Documents in ${files}, and documents imported from them, are skipped. Upgrade tsrs to 7.1.0 or newer.`
     );
   } else if (!runExternalCode) {
     return (

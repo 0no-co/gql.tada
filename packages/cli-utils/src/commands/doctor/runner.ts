@@ -21,6 +21,7 @@ import {
   loadGraphQLSPCheck,
   readContentMapperExtensions,
   describeMappedFiles,
+  runsContentMappers,
 } from '../shared';
 import * as logger from './logger';
 
@@ -437,11 +438,13 @@ async function* runContentMapperChecks(
     if (!extensions) continue;
     hasMappedFiles = true;
     const files = describeMappedFiles(extensions);
-    if (compiler === 'tsrs') {
+    if (!runsContentMappers(compiler, project.configResult)) {
       warnings.push(
-        `${logger.code('"contentMappers"')} are configured${inProject}, which tsrs doesn't run through its API yet.\n` +
+        `${logger.code('"contentMappers"')} are configured${inProject}, which tsrs only runs through its API since 7.1.0.\n` +
           `Documents in ${files}, and documents imported from them, are skipped.\n` +
-          logger.hint(`Install ${logger.code('typescript@>=7.1')} to run content mappers.`)
+          logger.hint(
+            `Upgrade ${logger.code('tsrs')} to 7.1.0 or newer, or install ${logger.code('typescript@>=7.1')}, to run content mappers.`
+          )
       );
     } else {
       hints.push(
