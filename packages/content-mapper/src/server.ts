@@ -4,7 +4,7 @@ import type { GraphQLSchema } from 'graphql';
 import { createMessageConnection, ErrorCodes, ResponseError } from 'vscode-jsonrpc/node';
 
 import { transform, resolveGraphQLModule, scanImports } from './transform';
-import { readProjectConfig } from './config';
+import { readProjectConfig, resolveSchemaPath } from './config';
 import type { SchemaEntry } from './config';
 import {
   buildSchemaFromFile,
@@ -147,7 +147,7 @@ connection.onRequest('transform', (params: TransformParams): TransformResult => 
   const diagnostics: MapperDiagnostic[] = [];
   for (const documentImport of imports) {
     if (path.extname(documentImport.path) !== '.json') continue;
-    const jsonFile = path.resolve(path.dirname(params.fileName), documentImport.path);
+    const jsonFile = resolveSchemaPath(documentImport.path, params.fileName);
     const jsonSchema = project.jsonSchemas.get(normalizePath(jsonFile));
     const span = { start: documentImport.start, length: documentImport.length };
     if (!jsonSchema) {
