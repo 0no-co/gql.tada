@@ -4,6 +4,17 @@ title: gql-tada CLI
 
 # `gql-tada` CLI
 
+On TypeScript 7.1 and [tsrs](https://github.com/oxc-project/tsrs), the `check`, `turbo`,
+`generate-persisted` and `scan` commands run on TypeScript's new programmatic API, since
+TypeScript 7 doesn't expose the compiler API. This requires `typescript@>=7.1` or tsrs, and
+uses `@0no-co/graphqlsp@>=1.20.0`, which `gql.tada` installs. These commands accept two more
+options:
+
+| Option              | Description                                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--compiler`        | `typescript` or `tsrs`. Picks the compiler when both are installed (default: `typescript`, or `tsrs` when only tsrs is installed).              |
+| `--runExternalCode` | Runs the project's [content mappers](/guides/graphql-files), like `tsc --runExternalCode`. Without it, content-mapped files are skipped.        |
+
 ## Commands
 
 ### `init`
@@ -51,6 +62,9 @@ bunx gql-tada init ./my-project
 > If you run into any trouble, feel free to let us know what you’d like to see added or changed.
 
 The `doctor` command will check for common mistakes in the `gql-tada`’s setup and configuration. It will check installed versions of packages, check the configuration, and check the schema.
+
+On TypeScript 7.1 and tsrs, it also checks that `.vue` and `.svelte` files have a content mapper,
+and reminds us to pass `--runExternalCode` when content mappers are configured.
 
 ### `check`
 

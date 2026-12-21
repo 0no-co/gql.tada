@@ -34,16 +34,16 @@ type Variables = VariablesOf<typeof Pokemons>;
 ```
 :::
 
-::: warning
-Content mappers are new in TypeScript 7.1 and the protocol may still change before
-7.1 is stable.
+::: info
+Content mappers are new in TypeScript 7.1. They need `typescript@>=7.1`, or
+[tsrs](https://github.com/oxc-project/tsrs) 7.1.0 or newer.
 :::
 
 ---
 
 ## Setup
 
-Install the mapper next to `typescript@>=7.1`:
+Install the mapper next to `typescript@>=7.1` (or `tsrs@>=7.1.0`):
 
 ::: code-group
 ```sh [npm]
@@ -89,7 +89,9 @@ or to map other extensions such as `.gql`, we list them explicitly with
 
 Content mappers run external code, so TypeScript only starts them when we opt in,
 with `tsc --runExternalCode` or the language server's
-`initializationOptions.runExternalCode`.
+`initializationOptions.runExternalCode`. The same goes for the `gql.tada` CLI: we pass
+`--runExternalCode` to `gql.tada check`, `generate-persisted`, `turbo` and `scan`, so
+that documents imported from `.graphql` files are resolved.
 
 The mapper also maps our schema file, so we don't need to generate an introspection
 output file. See [Schemas](#schemas) below.
@@ -126,8 +128,14 @@ documents are re-checked when the schema file changes.
 ::: warning
 TypeScript doesn't know yet that these are type errors. On the command line, `tsc`
 hides the project's other type errors while a `.graphql` file has a validation
-error. Inline `graphql()` calls in `.ts` files aren't validated on TypeScript 7.
+error.
 :::
+
+The mapper only validates `.graphql` files. TypeScript 7 doesn't load our TypeScript
+plugin, so inline `graphql()` calls in `.ts` files, including those spreading fragments
+from `.graphql` files, are validated by `gql.tada check --runExternalCode`, and in our
+editor by [GraphQLSP's TypeScript 7 editor integration](https://github.com/0no-co/GraphQLSP#typescript-7-editor-integration).
+See [TypeScript 7](/get-started/installation#typescript-7) for the setup.
 
 ## Schemas
 

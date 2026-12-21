@@ -70,6 +70,10 @@ auto-completions, and type hovers for GraphQL.
 > There are extra steps you must take when your TypeScript version is older than 5.5.
 > [Read about these steps in the "Prior to TypeScript 5.5" section below.](#prior-to-typescript-5-5)
 
+> [!NOTE] TypeScript 7
+> TypeScript 7 doesn't load TypeScript plugins, so editor hints are set up differently.
+> [Read about these steps in the "TypeScript 7" section below.](#typescript-7)
+
 ## <span data-step="2">Step 2 —</span> Configuring a schema
 
 We’ll need to set up a GraphQL schema for `gql.tada` to function correctly.
@@ -370,6 +374,61 @@ To enable syntax highlighting for GraphQL, you can install the official
 
 ---
 
+### TypeScript 7
+
+TypeScript 7 (and [tsrs](https://github.com/oxc-project/tsrs), its Rust port) doesn't load
+TypeScript plugins, so `gql.tada/ts-plugin` won't run in our editor, and `tsc` won't report
+GraphQL diagnostics. We keep the plugin entry in our `tsconfig.json` anyway: it's still the
+configuration that GraphQLSP and the `gql.tada` CLI read.
+
+The steps below need TypeScript 7.1 or newer, or tsrs 7.1.0 or newer. TypeScript 7.0 isn't
+supported.
+
+**In our editor,** GraphQLSP runs next to TypeScript's native language server instead.
+In VSCode, we install the GraphQLSP extension next to a TypeScript extension with native
+TypeScript enabled. In other editors, we install `@0no-co/graphqlsp` and start its language
+server proxy, `graphqlsp --stdio`, as our TypeScript language server. It forwards to
+TypeScript's own language server, and adds GraphQL diagnostics, auto-completions and hovers,
+and writes the `tadaOutputLocation` file like the plugin does.
+
+::: code-group
+
+```sh [npm]
+npm install --save-dev @0no-co/graphqlsp
+```
+
+```sh [pnpm]
+pnpm add --save-dev @0no-co/graphqlsp
+```
+
+```sh [yarn]
+yarn add --dev @0no-co/graphqlsp
+```
+
+```sh [bun]
+bun add --dev @0no-co/graphqlsp
+```
+
+:::
+
+[Read GraphQLSP's TypeScript 7 editor setup](https://github.com/0no-co/GraphQLSP#typescript-7-editor-integration) for the
+extension, the proxy's options and its current limits. For instance, it doesn't support
+Windows yet.
+
+**On the command line,** [`gql-tada check`](/get-started/workflows#running-diagnostics)
+reports the same diagnostics. `gql-tada generate-output` writes the output typings file
+without an editor. `gql-tada check`, `turbo`, `generate-persisted`, `scan` and `doctor` work
+on TypeScript 7.1 and tsrs. When both are installed, `--compiler tsrs` picks tsrs.
+
+**`.vue`, `.svelte` and `.graphql` files** are read through
+[content mappers](/guides/graphql-files) on TypeScript 7.1, which are configured in our
+`tsconfig.json`'s `contentMappers`, for instance Vue's `@vue/content-mapper` for `.vue` files.
+They replace the `@gql.tada/vue-support` and `@gql.tada/svelte-support` packages below. Content
+mappers run external code, so we pass `--runExternalCode` to the `gql.tada` CLI to run them.
+`gql-tada doctor` warns about `.vue` and `.svelte` files that don't have a content mapper.
+
+---
+
 ### Vue and Svelte Support
 
 If you're using Vue's `.vue` files and Svelte's `.svelte` files, the
@@ -416,6 +475,9 @@ bun add -d @gql.tada/svelte-support
 
 Once these are installed, the CLI's `check` and other commands will
 be able to parse and check external files for `gql.tada` errors.
+
+On TypeScript 7, these packages aren't used. Use a content mapper instead,
+[as described in the "TypeScript 7" section above.](#typescript-7)
 
 <a href="/get-started/workflows" class="button">
   Learn more about using the CLI
