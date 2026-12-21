@@ -1,5 +1,15 @@
 # gql.tada
 
+## 1.11.7
+
+### Patch Changes
+
+- Allow TypeScript 7.1 prereleases (e.g. `typescript@7.1.0-beta`) as peer dependencies, which `^7.0.0` doesn't match, and make the `typescript` peer dependency optional for projects that only use tsrs
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#616](https://github.com/0no-co/gql.tada/pull/616))
+- Updated dependencies (See [#616](https://github.com/0no-co/gql.tada/pull/616), [#625](https://github.com/0no-co/gql.tada/pull/625), [#616](https://github.com/0no-co/gql.tada/pull/616), [#616](https://github.com/0no-co/gql.tada/pull/616), and [#616](https://github.com/0no-co/gql.tada/pull/616))
+  - @gql.tada/cli-utils@1.10.0
+  - @gql.tada/internal@1.3.1
+
 ## 1.11.6
 
 ### Patch Changes

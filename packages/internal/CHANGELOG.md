@@ -1,5 +1,14 @@
 # @gql.tada/internal
 
+## 1.3.1
+
+### Patch Changes
+
+- Load `typescript` lazily in `loadFromSDL`, only to watch schema files, and fall back to `fs.watch` when its compiler API isn't available. `@gql.tada/internal` can now be imported in projects that use `typescript@7`, which doesn't expose the compiler API, or that only have tsrs installed
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#616](https://github.com/0no-co/gql.tada/pull/616))
+- Allow TypeScript 7.1 prereleases (e.g. `typescript@7.1.0-beta`) as peer dependencies, which `^7.0.0` doesn't match, and make the `typescript` peer dependency optional for projects that only use tsrs
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#616](https://github.com/0no-co/gql.tada/pull/616))
+
 ## 1.3.0
 
 ### Minor Changes

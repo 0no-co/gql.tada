@@ -1,5 +1,19 @@
 # @gql.tada/content-mapper
 
+## 0.2.0
+
+### Minor Changes
+
+- Register `.graphql` as the content mapper's default extension, so the `extensions` field can be omitted from `contentMappers` entries on TypeScript 7.1 RC and later
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#628](https://github.com/0no-co/gql.tada/pull/628))
+- Resolve schema files from package exports in `schema` and `schemas[].schema`, so workspace packages can share schemas using specifiers like `@scope/api/schema.graphql`
+  Submitted by [@JoviDeCroock](https://github.com/JoviDeCroock) (See [#631](https://github.com/0no-co/gql.tada/pull/631))
+
+### Patch Changes
+
+- Updated dependencies (See [#616](https://github.com/0no-co/gql.tada/pull/616) and [#616](https://github.com/0no-co/gql.tada/pull/616))
+  - @gql.tada/internal@1.3.1
+
 ## 0.1.0
 
 ### Minor Changes
