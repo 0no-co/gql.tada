@@ -3,7 +3,7 @@
 // running the built `@gql.tada/content-mapper`, and compares the reported diagnostics
 // to the project's `expected.txt`.
 //
-//   node e2e/content-mapper/run.mjs --compiler typescript@7.1.0-beta
+//   node e2e/content-mapper/run.mjs --compiler typescript@latest
 //   node e2e/content-mapper/run.mjs --compiler tsrs@latest
 //   node e2e/content-mapper/run.mjs --bin ./node_modules/.bin/tsc --update
 //
