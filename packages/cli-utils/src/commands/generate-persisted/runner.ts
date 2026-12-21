@@ -2,8 +2,10 @@ import * as path from 'node:path';
 
 import type { TTY, ComposeInput } from '../../term';
 import type { ProjectContext, WriteTarget } from '../shared';
-import { loadProjects, writeOutput, assertCompilerAPI } from '../shared';
-import type { PersistedDocument } from './types';
+import type { CompilerName } from '../shared';
+import { loadProjects, writeOutput, detectCompiler, getContentMapperWarning } from '../shared';
+import type { PersistedDocument, PersistedSignal } from './types';
+import { runTS7Persisted } from './ts7';
 import * as logger from './logger';
 
 export interface PersistedOptions {
@@ -22,6 +24,10 @@ export interface PersistedOptions {
   output: string | undefined;
   /** Whether to fail instead of just logging a warning. */
   failOnWarn: boolean;
+  /** Which TypeScript 7.1 API implementation to use when both are installed. */
+  compiler?: CompilerName;
+  /** Whether to run the project's content mappers, like `tsc --runExternalCode`. */
+  runExternalCode?: boolean;
 }
 
 export async function* run(tty: TTY, opts: PersistedOptions): AsyncIterable<ComposeInput> {
@@ -70,21 +76,42 @@ async function* runProject(
   project: ProjectContext,
   deferWarnings: boolean
 ): AsyncGenerator<ComposeInput, ProjectResult> {
-  // NOTE: The thread loads the TypeScript compiler API, which TypeScript 7 doesn't expose
-  assertCompilerAPI(project, 'generate persisted');
-  const { runPersisted } = await import('./thread');
-
   const { pluginConfig, projectPath } = project;
 
   if (tty.isInteractive) yield logger.runningPersisted();
 
-  const generator = runPersisted({
-    disableNormalization: !!opts.disableNormalization,
+  const compiler = detectCompiler({
     rootPath: project.configResult.rootPath,
     tsconfigPath: project.configResult.tsconfigPath,
-    configPath: project.configResult.configPath,
-    pluginConfig,
+    compiler: opts.compiler,
   });
+
+  let generator: AsyncIterable<PersistedSignal>;
+  if (compiler) {
+    const contentMapperWarning = await getContentMapperWarning(
+      project,
+      compiler,
+      opts.runExternalCode
+    );
+    if (contentMapperWarning) yield logger.experimentMessage(contentMapperWarning);
+    generator = runTS7Persisted({
+      tsconfigPath: project.configResult.tsconfigPath,
+      compiler,
+      runExternalCode: opts.runExternalCode,
+      disableNormalization: !!opts.disableNormalization,
+      pluginConfig,
+    });
+  } else {
+    // NOTE: The thread loads the TypeScript compiler API, so it's only imported when it's used
+    const { runPersisted } = await import('./thread');
+    generator = runPersisted({
+      disableNormalization: !!opts.disableNormalization,
+      rootPath: project.configResult.rootPath,
+      tsconfigPath: project.configResult.tsconfigPath,
+      configPath: project.configResult.configPath,
+      pluginConfig,
+    });
+  }
 
   const documents: PersistedDocument[] = [];
   let warnings = 0;

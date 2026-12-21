@@ -47,7 +47,8 @@ describe('hasGraphQLDocumentCandidate', () => {
         createSourceFile(`
           graphql(\`query Pokemons { pokemons { id } }\`);
           graphql('fragment Pokemon on Pokemon { id }');
-        `)
+        `),
+        ts
       )
     ).toBe(true);
   });
@@ -61,7 +62,8 @@ describe('hasGraphQLDocumentCandidate', () => {
             # graphql
             { viewer { id } }
           \`);
-        `)
+        `),
+        ts
       )
     ).toBe(true);
   });
@@ -73,7 +75,8 @@ describe('hasGraphQLDocumentCandidate', () => {
           t('settings.profile.title');
           describe('query retries', () => {});
           route('/users/:id', 'GET');
-        `)
+        `),
+        ts
       )
     ).toBe(false);
   });

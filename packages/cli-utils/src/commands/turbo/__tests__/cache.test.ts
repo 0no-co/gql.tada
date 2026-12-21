@@ -1,3 +1,4 @@
+import ts from 'typescript';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
@@ -34,7 +35,11 @@ describe('readCachedTurboDocuments', () => {
         ].join('\n')
       );
 
-      const documents = readCachedTurboDocuments(cachePath);
+      const documents = readCachedTurboDocuments(cachePath, {
+        ts,
+        parseSourceFile: (fileName, text) =>
+          ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS),
+      });
 
       expect(documents.get('"query First { id }"')).toEqual({
         documentHash: 'sha256:first',

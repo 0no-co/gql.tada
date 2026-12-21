@@ -4,9 +4,11 @@ import { loadRef } from '@gql.tada/internal';
 
 import type { TTY, ComposeInput } from '../../term';
 import type { ProjectContext, WriteTarget } from '../shared';
-import { loadProjects, writeOutput, assertCompilerAPI } from '../shared';
+import type { CompilerName } from '../shared';
+import { loadProjects, writeOutput, detectCompiler, getContentMapperWarning } from '../shared';
 
-import type { SchemaName, RawScanDocument, ScanWarning } from './types';
+import type { SchemaName, RawScanDocument, ScanSignal, ScanWarning } from './types';
+import { runTS7Scan } from './ts7';
 import { analyze } from './analyze';
 import { renderJson } from './output/json';
 import { renderGraph } from './output/graph';
@@ -26,6 +28,10 @@ export interface ScanOptions {
   output: string | undefined;
   /** Whether to fail with a non-zero exit code if any warnings are reported. */
   failOnWarn: boolean;
+  /** Which TypeScript 7.1 API implementation to use when both are installed. */
+  compiler?: CompilerName;
+  /** Whether to run the project's content mappers, like `tsc --runExternalCode`. */
+  runExternalCode?: boolean;
 }
 
 async function loadSchemas(project: ProjectContext): Promise<Map<SchemaName, GraphQLSchema>> {
@@ -78,10 +84,6 @@ async function* runProject(
   opts: ScanOptions,
   project: ProjectContext
 ): AsyncGenerator<ComposeInput, number> {
-  // NOTE: The thread loads the TypeScript compiler API, which TypeScript 7 doesn't expose
-  assertCompilerAPI(project, 'scan');
-  const { runScan } = await import('./thread');
-
   // `--graph` implies machine output (the pure relationship graph).
   const machine = !!opts.format || opts.graph;
   // When machine output shares the (single) stdout stream, human chatter would
@@ -95,12 +97,36 @@ async function* runProject(
     throw logger.externalError('Failed to load schema.', error);
   }
 
-  const generator = runScan({
+  const compiler = detectCompiler({
     rootPath: project.configResult.rootPath,
     tsconfigPath: project.configResult.tsconfigPath,
-    configPath: project.configResult.configPath,
-    pluginConfig: project.pluginConfig,
+    compiler: opts.compiler,
   });
+
+  let generator: AsyncIterable<ScanSignal>;
+  if (compiler) {
+    const contentMapperWarning = await getContentMapperWarning(
+      project,
+      compiler,
+      opts.runExternalCode
+    );
+    if (contentMapperWarning && !quiet) yield logger.experimentMessage(contentMapperWarning);
+    generator = runTS7Scan({
+      tsconfigPath: project.configResult.tsconfigPath,
+      compiler,
+      runExternalCode: opts.runExternalCode,
+      pluginConfig: project.pluginConfig,
+    });
+  } else {
+    // NOTE: The thread loads the TypeScript compiler API, so it's only imported when it's used
+    const { runScan } = await import('./thread');
+    generator = runScan({
+      rootPath: project.configResult.rootPath,
+      tsconfigPath: project.configResult.tsconfigPath,
+      configPath: project.configResult.configPath,
+      pluginConfig: project.pluginConfig,
+    });
+  }
 
   const documents: RawScanDocument[] = [];
   const imports = new Map<string, string[]>();

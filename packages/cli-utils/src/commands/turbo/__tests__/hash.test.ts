@@ -227,6 +227,7 @@ function createFixture(
   const checker = program.getTypeChecker();
   const calls = getExportedCalls(getSourceFile(fileName)!);
   const hasher = createDocumentHasher({
+    ts,
     checker,
     schemaFingerprints,
   });

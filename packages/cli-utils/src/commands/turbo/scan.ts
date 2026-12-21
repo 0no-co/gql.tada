@@ -1,5 +1,12 @@
 import * as path from 'node:path';
-import ts from 'typescript';
+import type ts from 'typescript';
+
+/** The `typescript` namespace functions used to find document candidates, which are
+ * passed in so this also runs on the TypeScript 7.1 API. */
+export type CandidateTS = Pick<
+  typeof ts,
+  'isCallExpression' | 'isStringLiteralLike' | 'forEachChild'
+>;
 
 export function shouldScanTurboFile(fileName: string, turboOutputPaths: Set<string>): boolean {
   if (turboOutputPaths.has(path.resolve(fileName))) return false;
@@ -11,7 +18,7 @@ export function shouldScanTurboFile(fileName: string, turboOutputPaths: Set<stri
 
 const GRAPHQL_DOCUMENT_START = /(?:^|[^\w])(query|mutation|subscription|fragment)\b/;
 
-export function hasGraphQLDocumentCandidate(sourceFile: ts.SourceFile): boolean {
+export function hasGraphQLDocumentCandidate(sourceFile: ts.SourceFile, ts: CandidateTS): boolean {
   if (!sourceFile.text.includes('{')) return false;
 
   let hasCandidate = false;

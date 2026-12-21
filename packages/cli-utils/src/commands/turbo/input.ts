@@ -1,9 +1,12 @@
-import ts from 'typescript';
+import type ts from 'typescript';
+
+type TypeScript = typeof import('typescript');
 import * as crypto from 'node:crypto';
 import { Kind, parse } from 'graphql';
 import type { TypeNode } from 'graphql';
 
 import { INPUT_ALIAS_PREFIX } from './types';
+import type { TurboChecker } from './hash';
 
 interface SerializedDocumentType {
   documentType: string;
@@ -20,7 +23,8 @@ const must = <T>(value: T | undefined): T => {
  * This mirrors the variable types in gql.tada's `src/variables.ts` and must be kept in sync with it.
  */
 export function serializeDocumentType(
-  checker: ts.TypeChecker,
+  ts: Pick<TypeScript, 'TypeFlags' | 'SymbolFlags'>,
+  checker: TurboChecker,
   call: ts.CallExpression,
   document: string,
   returnType: ts.Type,
@@ -28,7 +32,7 @@ export function serializeDocumentType(
 ): SerializedDocumentType {
   const print = (type: ts.Type) => checker.typeToString(type, call, flags);
   try {
-    const serialized = serializeInputTypes(checker, call, document, returnType, print);
+    const serialized = serializeInputTypes(ts, checker, call, document, returnType, print);
     if (serialized) return serialized;
   } catch {
     // NOTE: An unexpected schema shape falls back to the printed type rather than failing turbo
@@ -37,7 +41,8 @@ export function serializeDocumentType(
 }
 
 function serializeInputTypes(
-  checker: ts.TypeChecker,
+  ts: Pick<TypeScript, 'TypeFlags' | 'SymbolFlags'>,
+  checker: TurboChecker,
   call: ts.CallExpression,
   document: string,
   returnType: ts.Type,
