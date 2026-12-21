@@ -304,6 +304,8 @@ export async function* _runTurbo(params: TurboParams): AsyncIterableIterator<Tur
       collectFragments: false,
     }).nodes;
     for (const call of calls) {
+      // NOTE: Documents with interpolations (template expressions) have no static text to cache
+      if (!ts.isStringLiteralLike(call.node)) continue;
       const callExpression = call.node.parent;
       if (!ts.isCallExpression(callExpression)) {
         continue;

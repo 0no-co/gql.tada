@@ -62,8 +62,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # TODO: Switch to typescript@latest once TypeScript 7.1 is stable
-          - compiler: typescript@beta
+          - compiler: typescript@latest
             experimental: false
           - compiler: typescript@next
             experimental: true
