@@ -22,6 +22,9 @@ const resolvePackageJson = (name: string, fromPath: string): any | null => {
   }
 };
 
+const getFromPath = (params: Omit<DetectCompilerParams, 'compiler'>) =>
+  params.tsconfigPath ? path.dirname(params.tsconfigPath) : params.rootPath;
+
 /** Determines whether a project is checked on the TypeScript 7.1 API rather than with the compiler API.
  *
  * @remarks
@@ -31,7 +34,7 @@ const resolvePackageJson = (name: string, fromPath: string): any | null => {
  * or only tsrs is installed.
  */
 export const detectCompiler = (params: DetectCompilerParams): CompilerName | null => {
-  const fromPath = params.tsconfigPath ? path.dirname(params.tsconfigPath) : params.rootPath;
+  const fromPath = getFromPath(params);
   if (params.compiler === 'tsrs') return 'tsrs';
   const typescript = resolvePackageJson('typescript', fromPath);
   if (typescript) {
@@ -41,6 +44,21 @@ export const detectCompiler = (params: DetectCompilerParams): CompilerName | nul
     return 'tsrs';
   }
   return null;
+};
+
+/** Determines whether a project's compiler runs content mappers through its API.
+ *
+ * @remarks
+ * TypeScript 7.1 runs them, and tsrs since 7.1.0. Earlier tsrs releases (e.g.
+ * `0.18.0-ts7.1.0-dev`) don't. If tsrs isn't installed, it's assumed to.
+ */
+export const runsContentMappers = (
+  compiler: CompilerName,
+  params: Omit<DetectCompilerParams, 'compiler'>
+): boolean => {
+  if (compiler !== 'tsrs') return true;
+  const tsrs = resolvePackageJson('tsrs', getFromPath(params));
+  return !tsrs || parseInt(`${tsrs.version}`.split('.')[0], 10) >= 7;
 };
 
 /** Throws when a project can't be loaded with the TypeScript compiler API, i.e. on TypeScript 7 or tsrs. */

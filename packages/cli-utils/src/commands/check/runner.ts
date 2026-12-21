@@ -1,7 +1,7 @@
 import * as logger from './logger';
 import type { TTY, ComposeInput } from '../../term';
 import type { ProjectContext } from '../shared';
-import { loadProjects } from '../shared';
+import { loadProjects, runsContentMappers } from '../shared';
 import { readTSConfigFile } from '@gql.tada/internal';
 import type { DiagnosticSignal, Severity, SeveritySummary } from './types';
 import type { CompilerName } from './ts7';
@@ -69,10 +69,13 @@ export async function* run(tty: TTY, opts: Options): AsyncIterable<ComposeInput>
 
     let generator: AsyncIterable<DiagnosticSignal>;
     if (compiler) {
-      if (compiler === 'tsrs' && (await hasContentMappers(project))) {
+      if (
+        !runsContentMappers(compiler, project.configResult) &&
+        (await hasContentMappers(project))
+      ) {
         yield logger.hint(
-          `This project configures ${logger.code('"contentMappers"')}, which tsrs doesn't run through its API yet.\n` +
-            'Documents imported from content-mapped files (e.g. .graphql) are not resolved.'
+          `This project configures ${logger.code('"contentMappers"')}, which tsrs only runs through its API since 7.1.0.\n` +
+            'Documents imported from content-mapped files (e.g. .graphql) are not resolved. Upgrade tsrs to 7.1.0 or newer.'
         ) + '\n';
       } else if (!opts.runExternalCode && (await hasContentMappers(project))) {
         yield logger.hint(

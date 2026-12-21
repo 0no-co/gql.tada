@@ -4,6 +4,7 @@ import * as fs from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { detectCompiler } from '../ts7';
+import { runsContentMappers } from '../../shared/compiler';
 
 const tmpdirs: string[] = [];
 
@@ -52,5 +53,25 @@ describe('detectCompiler', () => {
     const root = await makeProject({ typescript: '7.1.0-beta', tsrs: '0.18.0' });
     expect(detect(root)).toBe('typescript');
     expect(detect(root, 'tsrs')).toBe('tsrs');
+  });
+});
+
+describe('runsContentMappers', () => {
+  const runs = (root: string, compiler: 'typescript' | 'tsrs') =>
+    runsContentMappers(compiler, {
+      rootPath: root,
+      tsconfigPath: path.join(root, 'tsconfig.json'),
+    });
+
+  it('runs content mappers on TypeScript 7.1', async () => {
+    expect(runs(await makeProject({ typescript: '7.1.2' }), 'typescript')).toBe(true);
+  });
+
+  it('runs content mappers on tsrs 7.1.0 and newer', async () => {
+    expect(runs(await makeProject({ tsrs: '7.1.0' }), 'tsrs')).toBe(true);
+  });
+
+  it("doesn't run content mappers on tsrs's development builds", async () => {
+    expect(runs(await makeProject({ tsrs: '0.18.0-ts7.1.0-dev.20260929' }), 'tsrs')).toBe(false);
   });
 });
