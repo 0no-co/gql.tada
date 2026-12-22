@@ -308,7 +308,9 @@ export const getGqlTadaVersion = async (meta: PackageJson): Promise<string | nul
   // Fallback to direct resolution
   try {
     // NOTE: Resolved from working directory, since it's a parent dependency
-    return createRequire(process.cwd())(`${pkg}/package.json`)?.version || null;
+    return (
+      createRequire(path.join(process.cwd(), 'noop.js'))(`${pkg}/package.json`)?.version || null
+    );
   } catch (_error) {
     return null;
   }

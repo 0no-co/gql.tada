@@ -274,7 +274,8 @@ catalog:
       const result = await getGqlTadaVersion(meta);
 
       expect(result).toBe('1.6.0');
-      expect(mockCreateRequire).toHaveBeenCalled();
+      expect(mockCreateRequire).toHaveBeenCalledWith('/test/project/noop.js');
+      expect(mockRequire).toHaveBeenCalledWith('gql.tada/package.json');
     });
   });
 
