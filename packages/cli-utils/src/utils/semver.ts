@@ -8,6 +8,8 @@ export const MINIMUM_VERSIONS = {
 };
 
 export const semverComply = (version: string, compare: string) => {
-  const match = version.match(/\d+\.\d+\.\d+/);
-  return match ? semiver(match[0], compare) >= 0 : false;
+  const match = version.match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+  if (!match) return false;
+  const [, major, minor = '0', patch = '0'] = match;
+  return semiver(`${major}.${minor}.${patch}`, compare) >= 0;
 };
